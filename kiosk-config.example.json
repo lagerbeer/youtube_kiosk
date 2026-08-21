@@ -1,0 +1,15 @@
+{
+  "urls": [
+    {
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "duration": 2500
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+      "duration": 2500
+    }
+  ],
+  "settings": {
+    "volume": 100
+  }
+}

@@ -1,0 +1,5 @@
+kiosk-config.json
+.kiosk_secret_key
+*.bak-*
+__pycache__/
+*.pyc

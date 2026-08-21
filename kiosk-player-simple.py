@@ -23,8 +23,14 @@ Both are fixed by actively driving mpv over its JSON IPC socket instead of
 just launching it once and leaving it alone: enforce each item's duration
 by advancing early, and detect a stalled-but-alive stream (time-pos not
 moving while not intentionally paused) and recover by reloading the current
-URL fresh, escalating to skipping the item, and finally to a full mpv
-restart if nothing else clears it.
+URL fresh, in place - never by skipping to a different item. The configured
+duration is the only thing that ever advances the playlist; a channel that
+needs reloading five times to hold together for its full 2500s still gets
+the full 2500s, not an early bump to whatever's next just because it
+stalled. (An earlier version of this file *did* skip to the next item after
+a couple of stalls, which defeated the point of per-channel duration
+entirely - a chronically flaky stream would just cycle through the whole
+playlist rapid-fire instead of settling anywhere.)
 """
 
 import json
@@ -44,7 +50,8 @@ MPV_LOG_MAX_BYTES = 5 * 1024 * 1024  # 5MB - generous; mpv only writes on its ow
 
 POLL_INTERVAL = 5          # seconds between IPC status checks
 STALL_THRESHOLD = 10       # seconds of a frozen time-pos before we call it a stall
-RELOAD_COOLDOWN = 90       # seconds to give a fresh reload before escalating to skip
+RELOAD_MIN_INTERVAL = 15   # floor between reload attempts on the same item, so a stream
+                           # that stalls again immediately after a reload can't spin-loop
 LOG_MAX_BYTES = 1024 * 1024  # 1MB - same threshold kiosk-web.py's own logger uses
 
 def _rotate_log_if_needed():
@@ -302,26 +309,24 @@ def watch_playback(ipc, items):
             if stall_since is None:
                 stall_since = time.time()
                 log(f"Item {current_index} ({current_url}) looks stalled at time-pos={time_pos} - watching")
-            elif time.time() - stall_since >= STALL_THRESHOLD:
-                if time.time() - last_reload_attempt >= RELOAD_COOLDOWN:
-                    log(f"Item {current_index} ({current_url}) confirmed stalled for "
-                        f"{int(time.time() - stall_since)}s - reloading it fresh")
-                    reload_item_in_place(ipc, current_index, current_url)
-                    last_reload_attempt = time.time()
-                    item_start = time.time()
-                    stall_since = None
-                    last_time_pos = None
-                else:
-                    log(f"Item {current_index} ({current_url}) stalled again shortly after a "
-                        f"reload attempt - skipping to the next item instead")
-                    ipc.command("playlist-next", "force")
-                    current_index = ipc.get_property("playlist-pos")
-                    if current_index is None:
-                        current_index = pos
-                    item_start = time.time()
-                    stall_since = None
-                    last_time_pos = None
-                    last_reload_attempt = 0
+            elif time.time() - stall_since >= STALL_THRESHOLD and time.time() - last_reload_attempt >= RELOAD_MIN_INTERVAL:
+                # Reload in place and nothing else - never skip to a
+                # different item just because this one keeps stalling. Some
+                # live streams (this kiosk plays mostly 24/7 webcams) need
+                # reloading every minute or two by nature; the whole point of
+                # the configured duration is that a channel stays selected
+                # for that long regardless of how many times it needs a
+                # reload along the way. Deliberately NOT resetting item_start
+                # here either - a channel that stalls 10 times in its
+                # 2500s window should still hand off at the same wall-clock
+                # deadline as one that never stalled, not 2500s after its
+                # *last* reload.
+                log(f"Item {current_index} ({current_url}) confirmed stalled for "
+                    f"{int(time.time() - stall_since)}s - reloading it in place")
+                reload_item_in_place(ipc, current_index, current_url)
+                last_reload_attempt = time.time()
+                stall_since = None
+                last_time_pos = None
         else:
             stall_since = None
 

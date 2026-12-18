@@ -82,3 +82,7 @@ The web control panel is then available at `http://<pi-ip>:5001`.
 
 - [mpv](https://mpv.io/) for the actual playback engine
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) for resolving YouTube URLs to a playable stream
+
+## License
+
+[MIT](LICENSE) © 2026 lagerbeer

@@ -2,6 +2,8 @@
 
 A fullscreen YouTube kiosk for a Raspberry Pi: a curated playlist of YouTube videos and live streams loops on the display via `mpv`, with a password-protected Flask web control panel for managing the playlist and controlling playback remotely.
 
+![Pi Kiosk control page: now-playing controls with seek and volume, and the YouTube playlist editor](docs/dashboard.png)
+
 Not affiliated with YouTube/Google. This just plays publicly available YouTube content for personal use.
 
 ## How it works
